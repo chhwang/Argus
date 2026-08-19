@@ -141,6 +141,7 @@ _HIGH_CONFIDENCE_ARTIFACT_RECORD_KEYS = {
     "app_secret",
     "appsecret",
     "feishu_app_secret",
+    "discord_bot_token",
     "x_api_key",
 }
 _IGNORE_DIRS = {

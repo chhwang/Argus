@@ -1,16 +1,17 @@
 # Mobile access
 
 Argus runs on a workstation or a cluster node; the work it does is long-horizon,
-so most of it happens while you are somewhere else. There are three ways to
+so most of it happens while you are somewhere else. There are four ways to
 drive it from a phone, and they all talk to the same daemon.
 
 | Surface | Reach the daemon by | Needs a public URL |
 | --- | --- | --- |
 | Telegram bot | outbound long polling | no |
 | Feishu / Lark bot | outbound WebSocket | no |
+| Discord bot | outbound Gateway WebSocket | no |
 | Web UI (installable) | direct HTTP on your network | no |
 
-The two chat bridges dial **out**, so a daemon behind NAT needs no tunnel, no
+The three chat bridges dial **out**, so a daemon behind NAT needs no tunnel, no
 port forward, and no callback address. The web UI needs your phone to be able
 to reach the machine — the same network, a VPN, or a tunnel you already run.
 
@@ -66,16 +67,64 @@ reaction when it finishes (❌ if it failed).
 If `lark-oapi` is not installed the bridge logs one line and stays dormant;
 nothing else about the daemon changes.
 
-### Both bridges share one command surface
+## Discord
+
+Discord uses an outbound Gateway connection, so it needs no public webhook.
+Give Argus its own dedicated channel rather than reusing another agent channel.
+Create a bot in the Discord Developer Portal, enable **Message Content Intent**,
+and give it View Channel, Send Messages, Read Message History, Add Reactions,
+and Send Messages in Threads in that trusted server/channel. Only one running
+Gateway bridge should use a bot token at a time. Install the
+optional client and configure every access boundary:
+
+```bash
+pip install 'argus-skill[discord]'
+# run the global router (or install it as a user service)
+argus-discord
+export ARGUS_SKILL_ENABLE_DISCORD=1
+export ARGUS_SKILL_DISCORD_BOT_TOKEN=...       # keep this out of shell history
+export ARGUS_SKILL_DISCORD_GUILD_ID=123...
+export ARGUS_SKILL_DISCORD_CHANNEL_ID=456...   # parent channel; threads are accepted
+export ARGUS_SKILL_DISCORD_ALLOWED_USERS=789... # comma-separated user ids
+export ARGUS_SKILL_CHAT_LOCALE=en              # en (default) or zh
+```
+
+Messages from other guilds, unrelated channels, bots, webhooks, or users outside
+the allowlist are ignored. Replies go back to the originating channel/thread,
+are split below Discord's 2,000-character cap, and suppress all mentions.
+Discord-friendly bang commands map to the shared surface (`!status`, mobile
+shortcut `!s`, `!add ...`, `!backlog`, `!help`/`!?`, and so on); slash forms
+also work when sent as ordinary text.
+
+The configured channel is a session launcher, not a session itself. A normal
+parent-channel message is durably accepted, creates a fresh Argus session and
+Discord thread, and queues the original message exactly once. Continue that
+conversation in the created thread. Unbound threads reject normal input instead
+of silently routing it elsewhere.
+
+Existing sessions can be attached explicitly:
+
+```text
+!sessions                 # list sessions; green dots are running
+!bind <session-prefix>    # parent: create a bound thread; thread: bind in place
+!where                    # show the thread's binding
+!unbind                   # remove the binding and block normal input
+```
+
+Bindings are one-to-one and stored under the Argus global state root. They and
+active request-status monitors survive bridge restarts. Each accepted task gets
+one status message that is edited as Manager/Planner/Engineer/Reviewer activity
+changes, then becomes the final success or failure report.
+
+## All chat bridges share one command surface
 
 `/add`, `/status`, `/nudge`, `/backlog`, `/journal`, `/continuous`, `/config`,
 `/backend`, `/identity`, `/skills`, `/run`, `/note`, `/done`, `/skip`, `/rm`,
-`/stop`, `/reset`, `/help`. Plain text is routed the same way on both: injected
-into the running task if one is active, queued as a new task if the daemon is
-idle.
+`/stop`, `/reset`, `/help`. Plain text is routed the same way on every bridge:
+injected into the running task if one is active, queued as new work if idle.
 
-They live in `argus_skill/life/chat/`, so a third channel only has to implement
-`ChatTransport` — it inherits every command.
+They live in `argus_skill/life/chat/`, so another channel only has to implement
+`ChatTransport` to inherit every command.
 
 ## Web UI on a phone
 

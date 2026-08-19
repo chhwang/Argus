@@ -175,6 +175,12 @@ KNOBS: tuple[Knob, ...] = (
     Knob("ARGUS_SKILL_FEISHU_CHAT_ID", "(unset)", "Feishu chat id to notify", "telemetry"),
     Knob("ARGUS_SKILL_FEISHU_ALLOWED_USERS", "(unset)", "comma-separated Feishu open_ids allowed to drive the daemon; unset allows everyone the bot can see", "telemetry"),
     Knob("ARGUS_SKILL_FEISHU_DOMAIN", "feishu", "Feishu open-platform host: 'feishu' (mainland), 'lark' (international), or a full URL", "telemetry"),
+    Knob("ARGUS_SKILL_ENABLE_DISCORD", "off", "enable the Discord Gateway bridge (outbound connection; no public URL needed)", "telemetry", cockpit=True),
+    Knob("ARGUS_SKILL_DISCORD_BOT_TOKEN", "(unset)", "Discord bot token", "telemetry"),
+    Knob("ARGUS_SKILL_DISCORD_GUILD_ID", "(unset)", "Discord guild/server id accepted by the bridge", "telemetry"),
+    Knob("ARGUS_SKILL_DISCORD_CHANNEL_ID", "(unset)", "Discord parent channel id; its threads are also accepted", "telemetry"),
+    Knob("ARGUS_SKILL_DISCORD_ALLOWED_USERS", "(unset)", "required comma-separated Discord user ids allowed to drive the daemon", "telemetry"),
+    Knob("ARGUS_SKILL_CHAT_LOCALE", "en", "mobile chat UI locale: en | zh (Discord defaults to en)", "telemetry"),
     Knob("ARGUS_SKILL_SHOW_REASONING", "0", "stream the agent's reasoning to the cockpit", "telemetry", cockpit=True),
 )
 
@@ -225,6 +231,7 @@ _TOGGLE_KNOBS = frozenset(
         "ARGUS_SKILL_SHOW_REASONING",
         "ARGUS_SKILL_ENABLE_TELEGRAM",
         "ARGUS_SKILL_ENABLE_FEISHU",
+        "ARGUS_SKILL_ENABLE_DISCORD",
     }
 )
 _NON_NEGATIVE_INT_KNOBS = frozenset(

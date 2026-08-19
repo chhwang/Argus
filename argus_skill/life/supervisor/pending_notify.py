@@ -154,14 +154,15 @@ def should_report_pending_wait(
 
 
 def pending_question_message(
-    *, project: str, title: str, question: str, options: Any = None
+    *, project: str, title: str, question: str, options: Any = None, locale: str = "zh"
 ) -> str:
     """The message an operator should be able to act on from a phone."""
+    english = str(locale).lower().startswith("en")
     lines = [
-        "🟡 <b>需要你决策</b>",
+        "🟡 <b>Decision needed</b>" if english else "🟡 <b>需要你决策</b>",
         "",
-        f"📁 项目：{project}",
-        f"🔧 任务：{title}",
+        f"📁 Project: {project}" if english else f"📁 项目：{project}",
+        f"🔧 Task: {title}" if english else f"🔧 任务：{title}",
         "",
         question.strip(),
     ]
@@ -172,8 +173,12 @@ def pending_question_message(
     ]
     choices = [choice for choice in choices if choice]
     if choices:
-        lines += ["", "可选：" + " / ".join(choices[:6])]
-    lines += ["", "直接回复即可，或在网页端处理。"]
+        lines += ["", ("Options: " if english else "可选：") + " / ".join(choices[:6])]
+    lines += [
+        "",
+        "Reply directly, or handle it in the Web UI."
+        if english else "直接回复即可，或在网页端处理。",
+    ]
     return "\n".join(lines)
 
 
@@ -198,12 +203,18 @@ def notify_pending_question(life_dir: Any, item: Any) -> bool:
             title=str(getattr(item, "title", "") or item_id)[:80],
             question=question,
             options=(decision or {}).get("options") if isinstance(decision, dict) else None,
+            locale=(os.environ.get("ARGUS_SKILL_CHAT_LOCALE") or "zh"),
         )
 
         sent = False
-        for send in (_send_telegram, _send_feishu):
+        sends = (
+            lambda: _send_telegram(message),
+            lambda: _send_feishu(message),
+            lambda: _send_discord(message, directory),
+        )
+        for send in sends:
             try:
-                sent = send(message) or sent
+                sent = send() or sent
             except Exception:  # noqa: BLE001 - a channel must not break the pause
                 log.exception("pending-question notify: channel failed")
         if sent:
@@ -238,4 +249,22 @@ def _send_feishu(message: str) -> bool:
     if not (app_id and secret and chat_id):
         return False
     FeishuTransport(app_id=app_id, app_secret=secret, chat_id=chat_id).send(message)
+    return True
+
+
+def _send_discord(message: str, life_dir: Path | None = None) -> bool:
+    from ..discord_bot import DiscordBindings, DiscordTransport, discord_enabled
+
+    if not discord_enabled():
+        return False
+    token = (os.environ.get("ARGUS_SKILL_DISCORD_BOT_TOKEN") or "").strip()
+    channel_id = (os.environ.get("ARGUS_SKILL_DISCORD_CHANNEL_ID") or "").strip()
+    if life_dir is not None:
+        directory = Path(life_dir)
+        if directory.parent.name == "projects":
+            bound = DiscordBindings(directory.parent.parent).thread_for(directory.name)
+            channel_id = bound or channel_id
+    if not token or not channel_id:
+        return False
+    DiscordTransport(token=token, channel_id=channel_id).send(message)
     return True

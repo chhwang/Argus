@@ -19,6 +19,8 @@ import re
 TELEGRAM_LIMIT = 4096
 #: Feishu cards accept far more, but shorter cards scroll better on a phone.
 FEISHU_LIMIT = 4000
+#: Discord's hard cap on ordinary bot messages.
+DISCORD_LIMIT = 2000
 
 _PRE_OPEN = "<pre>"
 _PRE_CLOSE = "</pre>"
@@ -126,6 +128,23 @@ def html_to_lark_md(text: str) -> str:
     out = _TAG_RE.sub("", out)
     out = out.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
     return out
+
+
+def html_to_discord_md(text: str) -> str:
+    """Render canonical reply HTML as Discord-flavoured Markdown."""
+    # The canonical tags used by the router map directly to Markdown features
+    # Discord supports. Keep this separate from the Lark renderer so either
+    # platform can evolve without accidentally changing the other.
+    out = text
+    out = out.replace(_PRE_OPEN, "```\n").replace(_PRE_CLOSE, "\n```")
+    out = out.replace("<code>", "`").replace("</code>", "`")
+    out = out.replace("<b>", "**").replace("</b>", "**")
+    out = out.replace("<strong>", "**").replace("</strong>", "**")
+    out = out.replace("<i>", "*").replace("</i>", "*")
+    out = out.replace("<em>", "*").replace("</em>", "*")
+    out = out.replace("<br>", "\n").replace("<br/>", "\n")
+    out = _TAG_RE.sub("", out)
+    return out.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
 
 
 def html_to_plain(text: str) -> str:

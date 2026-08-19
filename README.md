@@ -362,8 +362,8 @@ To serve without a token — only behind your own authenticating proxy — set
 
 ### From a phone
 
-Telegram, Feishu/Lark, and the web UI all work from a phone. The two chat bots
-dial out, so a daemon behind NAT needs no tunnel and no public URL:
+Telegram, Feishu/Lark, Discord, and the web UI all work from a phone. The three
+chat bots dial out, so a daemon behind NAT needs no tunnel and no public URL:
 
 ```bash
 # Feishu / Lark — WebSocket long connection, no request URL to configure
@@ -374,9 +374,21 @@ export ARGUS_SKILL_FEISHU_APP_ID=cli_xxx ARGUS_SKILL_FEISHU_APP_SECRET=xxx
 # Telegram
 export ARGUS_SKILL_ENABLE_TELEGRAM=1
 export ARGUS_SKILL_TELEGRAM_BOT_TOKEN=... ARGUS_SKILL_TELEGRAM_CHAT_ID=...
+
+# Discord — outbound Gateway; guild, channel, and user boundaries are required
+pip install 'argus-skill[discord]'
+export ARGUS_SKILL_ENABLE_DISCORD=1
+export ARGUS_SKILL_DISCORD_BOT_TOKEN=...
+export ARGUS_SKILL_DISCORD_GUILD_ID=... ARGUS_SKILL_DISCORD_CHANNEL_ID=...
+export ARGUS_SKILL_DISCORD_ALLOWED_USERS=...
+export ARGUS_SKILL_CHAT_LOCALE=en
 ```
 
-Both bots serve the same commands (`/add`, `/status`, `/nudge`, `/backlog`, …).
+All bots serve the same commands (`/add`, `/status`, `/nudge`, `/backlog`, …).
+A normal Discord parent-channel message creates a fresh Argus session and bound
+thread. Existing sessions attach with `!bind <session-prefix>`; `!sessions`,
+`!where`, and `!unbind` manage strict one-to-one bindings. Run the standalone
+global router with `argus-discord`.
 The web UI is installable to the home screen and pairs by scanning the QR code
 printed by `argus --web --web-host 0.0.0.0`.
 

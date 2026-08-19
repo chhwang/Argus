@@ -1,6 +1,6 @@
 """The interface a messaging platform implements to host the command surface.
 
-:class:`CommandRouter` never talks to Telegram or Feishu directly — it hands
+:class:`CommandRouter` never talks to Telegram, Feishu, or Discord directly — it hands
 finished replies to a ``ChatTransport``. Replies are written once, in
 Telegram-flavoured HTML (``<b>``/``<code>``/``<pre>``, entity-escaped body
 text), because that is the markup the command bodies already used when they
@@ -31,12 +31,15 @@ class ChatTransport(ABC):
     """Outbound half of a chat channel.
 
     ``channel`` is the short machine name used for inbox provenance
-    (``telegram.nudge``, ``feishu.free_text``); ``display_name`` is what the
+    (``telegram.nudge``, ``feishu.free_text``, ``discord.nudge``); ``display_name`` is what the
     operator sees in help text.
     """
 
     channel: str = "chat"
     display_name: str = "Chat"
+    # Existing transports keep their historical locale. New transports can
+    # override this per instance without changing the shared command router.
+    locale: str = "zh"
 
     @abstractmethod
     def send(self, text: str) -> None:

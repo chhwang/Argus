@@ -51,6 +51,10 @@ def channel(monkeypatch):
         "argus_skill.life.supervisor.pending_notify._send_feishu",
         lambda _message: False,
     )
+    monkeypatch.setattr(
+        "argus_skill.life.supervisor.pending_notify._send_discord",
+        lambda *_args: False,
+    )
     return sent
 
 
@@ -70,6 +74,18 @@ def test_the_message_carries_what_a_decision_needs() -> None:
     assert "which dataset" in text
     # Options matter on a phone: reading them beats opening the portal.
     assert "CIFAR / ImageNet" in text
+
+
+def test_pending_question_can_render_in_english() -> None:
+    text = pending_question_message(
+        project="project", title="task", question="Choose a dataset", locale="en"
+    )
+
+    assert "Decision needed" in text
+    assert "Project: project" in text
+    assert "Task: task" in text
+    assert "Reply directly" in text
+    assert not any("\u4e00" <= char <= "\u9fff" for char in text)
 
 
 def test_options_are_optional() -> None:
@@ -123,6 +139,23 @@ def test_nothing_is_sent_without_a_question(project: Path, channel) -> None:
 def test_no_configured_channel_is_not_an_error(project: Path) -> None:
     # Every channel is opt-in; a project with none simply gets no message.
     assert notify_pending_question(project, _item()) is False
+
+
+def test_discord_can_deliver_the_question(project: Path, monkeypatch) -> None:
+    delivered: list[str] = []
+    monkeypatch.setattr(
+        "argus_skill.life.supervisor.pending_notify._send_telegram", lambda _m: False
+    )
+    monkeypatch.setattr(
+        "argus_skill.life.supervisor.pending_notify._send_feishu", lambda _m: False
+    )
+    monkeypatch.setattr(
+        "argus_skill.life.supervisor.pending_notify._send_discord",
+        lambda message, *_args: delivered.append(message) or True,
+    )
+
+    assert notify_pending_question(project, _item()) is True
+    assert delivered and "which dataset" in delivered[0]
 
 
 # -- persistent waiting-status dedup ---------------------------------------
